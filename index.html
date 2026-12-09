@@ -130,10 +130,12 @@ fetch('parts.json').then(r=>r.json()).then(data=>{
     const g=new THREE.BufferGeometry();
     g.setAttribute('position',new THREE.Float32BufferAttribute(p.v,3));
     g.setIndex(p.f);g.computeVertexNormals();g.computeBoundingBox();
-    const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:p.color,roughness:0.6,metalness:p.id==='blade'||p.id==='ballast'?0.5:0.05,flatShading:true}));
-    m.userData.id=p.id;scene.add(m);
+    const metal=['blade','ballast'].includes(p.id)||/_nuts$/.test(p.id);
+    const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:p.color,roughness:/_lens$|_eyes$/.test(p.id)?0.25:0.6,metalness:metal?0.5:0.05,flatShading:!p.group}));
+    m.userData.id=p.group||p.id;scene.add(m);
+    if(p.group&&parts[p.group]){parts[p.group].extras.push(m);continue;}
     const c=new THREE.Vector3();g.boundingBox.getCenter(c);
-    parts[p.id]={mesh:m,ex:new THREE.Vector3(...p.explode),t:0,goal:0,center:c};
+    parts[p.id]={mesh:m,extras:[],ex:new THREE.Vector3(...p.explode),t:0,goal:0,center:c};
   }
   document.getElementById('load').remove();buildList();
 }).catch(()=>{document.getElementById('load').textContent='Could not load parts.json';});
@@ -152,14 +154,14 @@ function select(id,fromList){
   mark();
 }
 function mark(){for(const b of list.querySelectorAll('button')){const id=b.dataset.id;b.setAttribute('aria-pressed',String(sel===id||PAIR[sel]===id));}
-  for(const k in parts)parts[k].mesh.material.emissive.setHex(k===sel||k===PAIR[sel]?0x331100:0x000000);}
+  for(const k in parts){const on=k===sel||k===PAIR[sel];for(const m of [parts[k].mesh,...parts[k].extras])m.material.emissive.setHex(on?0x331100:0x000000);}}
 const defaultCard=card.innerHTML;function showDefault(){card.innerHTML=defaultCard;}
 document.getElementById('all').onclick=()=>{sel=null;mark();showDefault();for(const k in parts)parts[k].goal=1;};
 document.getElementById('reset').onclick=()=>{sel=null;mark();showDefault();for(const k in parts)parts[k].goal=0;};
 
 const ray=new THREE.Raycaster(),ptr=new THREE.Vector2();let down=null,hover=null;
 function pick(e){const r=renderer.domElement.getBoundingClientRect();ptr.set(((e.clientX-r.left)/r.width)*2-1,-((e.clientY-r.top)/r.height)*2+1);ray.setFromCamera(ptr,cam);
-  const h=ray.intersectObjects(Object.values(parts).map(p=>p.mesh));return h.length?h[0].object.userData.id:null;}
+  const h=ray.intersectObjects(Object.values(parts).flatMap(p=>[p.mesh,...p.extras]));return h.length?h[0].object.userData.id:null;}
 renderer.domElement.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY];});
 renderer.domElement.addEventListener('pointerup',e=>{if(down&&Math.hypot(e.clientX-down[0],e.clientY-down[1])<6){const id=pick(e);if(id)select(id,false);}down=null;});
 renderer.domElement.addEventListener('pointermove',e=>{if(e.buttons)return;hover=pick(e);renderer.domElement.classList.toggle('hov',!!hover);
@@ -168,7 +170,7 @@ renderer.domElement.addEventListener('pointerleave',()=>tag.classList.remove('on
 
 function frame(now){
   const dt=Math.min(0.05,(now-t0)/1000);t0=now;
-  for(const k in parts){const p=parts[k];p.t+=reduce?(p.goal-p.t):(p.goal-p.t)*Math.min(1,dt*7);p.mesh.position.copy(p.ex).multiplyScalar(p.t);}
+  for(const k in parts){const p=parts[k];p.t+=reduce?(p.goal-p.t):(p.goal-p.t)*Math.min(1,dt*7);p.mesh.position.copy(p.ex).multiplyScalar(p.t);for(const m of p.extras)m.position.copy(p.mesh.position);}
   ctl.update();renderer.render(scene,cam);requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
