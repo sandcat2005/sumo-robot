@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sumo robot explorer</title>
+<meta name="description" content="Interactive 3D model of our mini sumo robot. Click any part to pull it out and see what it does, what it costs and where it comes from.">
+<meta property="og:title" content="Mini sumo robot, part by part">
+<meta property="og:description" content="Click any part of the robot to pull it out and see what it does.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#ff4f00">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='9' width='26' height='14' rx='3' fill='%23ff4f00'/%3E%3Ccircle cx='9' cy='24' r='5' fill='%23222'/%3E%3Ccircle cx='23' cy='24' r='5' fill='%23222'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: workshop precision, calm and exact, like a good assembly manual.
+   IDEA: an exploded-view assembly drawing that you can pull apart by hand.
+   PICTURE: the robot itself in 3D, filling most of the first screen.
+   COLOUR and TYPE: aluminium ground, black ink, PETG orange as the one accent; Geist.
+   LAYOUT: 3D stage left, part card and part list right; stacked on phones. */
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--panel:light-dark(#f6f6f7,#1d1f22);--ink:light-dark(#121314,#ececee);--mute:light-dark(#5b5f66,#9a9ea6);--line:light-dark(#cfd2d6,#2c2f34);--acc:#ff4f00;--stage:light-dark(#dfe1e4,#101113)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,sans-serif;overflow-x:clip}
+header{padding:22px max(3vw,16px) 8px;display:flex;flex-wrap:wrap;gap:6px 24px;align-items:baseline}
+h1{font-size:clamp(26px,3.4vw,40px);line-height:1.05;margin:0;font-weight:700;text-wrap:balance}
+header p{margin:0;color:var(--mute);font-size:15px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px;padding:8px max(3vw,16px) 24px;max-width:1500px}
+.stage{position:relative;background:var(--stage);border:1px solid var(--line);border-radius:14px;min-height:min(72vh,680px);overflow:hidden}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none}
+.stage canvas.hov{cursor:pointer}
+#tag{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;font-weight:500;padding:4px 9px;border-radius:6px;white-space:nowrap;transform:translate(-50%,-140%);opacity:0;transition:opacity .15s}
+#tag.on{opacity:1}
+.tools{position:absolute;left:12px;bottom:12px;display:flex;flex-wrap:wrap;gap:8px}
+button{font:500 15px Geist,system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--ink)}button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+#load{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);font-size:15px}
+aside{display:flex;flex-direction:column;gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 18px 16px}
+.card h2{font-size:22px;line-height:1.15;margin:0 0 4px}
+.card .sub{color:var(--mute);font-size:14px;margin:0 0 12px}
+.card p{margin:0 0 10px;font-size:15px}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;margin:12px 0 0;font-size:14px;border-top:1px solid var(--line);padding-top:12px}
+dt{color:var(--mute)}dd{margin:0;font-weight:500}
+.list{display:flex;flex-direction:column;gap:2px;padding:8px}
+.list button{display:flex;align-items:center;gap:10px;border:0;background:none;text-align:left;min-height:40px;padding:0 10px;font-weight:400}
+.list button:hover{background:var(--bg)}
+.list button[aria-pressed=true]{background:var(--bg);font-weight:700}
+.dot{width:12px;height:12px;border-radius:3px;flex:none;border:1px solid #0003}
+.note{font-size:13px;color:var(--mute);margin:0;padding:0 4px}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}.stage{min-height:62vh}.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}}
+@media(prefers-reduced-motion:reduce){#tag{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Mini sumo robot, part by part</h1>
+  <p>Click a part to pull it out. Drag to rotate, scroll or pinch to zoom.</p>
+</header>
+<main>
+  <div class="stage" id="stage">
+    <div id="load">Loading the 3D model…</div>
+    <div id="tag"></div>
+    <div class="tools">
+      <button class="pri" id="all">Explode all</button>
+      <button id="reset">Reassemble</button>
+    </div>
+  </div>
+  <aside>
+    <div class="card" id="card" aria-live="polite">
+      <h2>190 × 190 mm, about 980 g</h2>
+      <p class="sub">Two-wheel drive, steel wedge, 3S 18650 battery</p>
+      <p>Every orange part is 3D printed. Pick any part in the model or in the list below to see what it does and where it comes from.</p>
+      <dl><dt>Budget</dt><dd>about 98 JOD</dd><dt>Stores</dt><dd>Mikroelectron, Waslleh, local workshop</dd><dt>Weight on wheels</dt><dd>78 %</dd></dl>
+    </div>
+    <div class="card list" id="list"></div>
+    <p class="note">Model built from the project's parametric CAD (cad/sumo_chassis.py). Sizes of bought parts are catalogue values until measured.</p>
+  </aside>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+const INFO = {
+  base:{n:'Base chassis',s:'3D printed, PETG · base.stl',d:'One printed piece that everything bolts to: the 20° nose under the blade, motor saddles, battery tray, ballast tray, deck posts and the four corner pods that hold the TCRT5000 edge sensors 4.5 mm above the floor.',k:[['Print','~126 g PETG, 4 walls, 35 % gyroid'],['Edge sensors','4 × TCRT5000, Mikroelectron, 1.20 JOD each'],['Why','Heavy parts sit as low as possible: CoG 26 mm high']]},
+  deck:{n:'Top deck',s:'3D printed, PETG · top_deck.stl',d:'Lid on four posts. Carries the main board, the START and STOP buttons, the power switch and the status LEDs at the rear edge. Notched around the wheels.',k:[['Print','~36 g PETG'],['Fixing','4 × M3 into the base posts']]},
+  board:{n:'Main board',s:'8 × 12 cm perfboard',d:'Arduino Nano, the ZK-5AD dual motor driver, the 5 V Mini-360 buck converter and the 74HC safety logic (74HC74 latch, 74HC132, 74HC14, 74HC08). STOP cuts the motors through the 74HC chips even if the Nano crashes.',k:[['Nano','Mikroelectron, 4.45 JOD'],['ZK-5AD','5 A per channel, 4.90 JOD'],['74HC chips','~3 JOD for all four']]},
+  caps:{n:'Motor caps × 4',s:'3D printed · motor_cap_x4.stl',d:'Top halves of the motor saddles. Two M3 screws each clamp a motor into the base.',k:[['Print','~8 g PETG for all four']]},
+  motorL:{n:'Left motor',s:'ME-9618, 12 V 250 RPM, 34:1 metal gears',d:'25 mm geared DC motor, 8.8 kg·cm stall torque, 3.3 A stall. About 0.85 m/s top speed on 65 mm wheels. Same class as the 26 JOD JSumo motor for less than half the price.',k:[['Buy','Mikroelectron, 12.00 JOD'],['Driver','ZK-5AD, rated 5 A, above the stall current']]},
+  hubL:{n:'Left wheel hub',s:'3D printed · wheel_hub_x2.stl',d:'Replaces a 7 JOD wheel kit. 4 mm D-shaped bore with an M3 grub screw on the flat, and lips that keep the tyre on.',k:[['Print','~14 g each'],['Measure','Set TYRE_ID to the real tyre inner diameter before printing']]},
+  tyreL:{n:'Left tyre',s:'65 mm "TT" rubber tyre',d:'Plain rubber, not sticky, so it meets the rules. Buy 4 so you have spares.',k:[['Buy','Waslleh, 0.35 JOD each']]},
+  sensL:{n:'Left opponent sensor',s:'E18-D80NK infrared, 3 to 80 cm',d:'Clamped through the front wall with its two M18 nuts, angled 10° inwards. The two beams cross about 30 cm ahead: both on means the opponent is dead ahead. Output goes LOW when it sees something. A third centre hole is ready for an optional sensor.',k:[['Buy','Waslleh, 4.69 JOD each'],['Pins','D4 and D6 on the Nano']]},
+  blade:{n:'Steel blade',s:'140 × 36 × 1.5 mm flat steel',d:'Bolted to the 20° printed nose with three countersunk M3 screws, 1 mm above the floor. The front edge is rounded: sharp blades are banned.',k:[['Make','Local workshop, ~3 JOD'],['Drawing','cad/BLADE.md']]},
+  battery:{n:'Battery pack',s:'3 × EVE 18650, 3S, 11.1 V',d:'Protected by a 3S BMS and a 5 A fuse before the power switch. Sits low between the wheels. Charge with the 12.6 V adapter through the DC jack.',k:[['Cells','Mikroelectron, 3.25 JOD each'],['BMS + holder','3.20 JOD'],['Charger','7.00 JOD']]},
+  ballast:{n:'Steel ballast',s:'48 × 20 × 13 mm steel plate',d:'About 97 g behind the motors. Brings the robot up to 980 g and keeps 78 % of the weight on the drive wheels, which is what gives pushing grip.',k:[['Make','Local workshop, ~1 JOD'],['Tune','Trim after weighing the finished robot']]},
+};
+INFO.motorR={...INFO.motorL,n:'Right motor'};INFO.hubR={...INFO.hubL,n:'Right wheel hub'};
+INFO.tyreR={...INFO.tyreL,n:'Right tyre'};INFO.sensR={...INFO.sensL,n:'Right opponent sensor'};
+const PAIR={motorL:'motorR',motorR:'motorL',hubL:'hubR',hubR:'hubL',tyreL:'tyreR',tyreR:'tyreL',sensL:'sensR',sensR:'sensL'};
+const ORDER=['base','deck','board','battery','ballast','blade','sensL','motorL','caps','hubL','tyreL'];
+const LISTNAME={sensL:'Opponent sensors',motorL:'Motors',hubL:'Wheel hubs',tyreL:'Tyres'};
+
+const stage=document.getElementById('stage'),tag=document.getElementById('tag'),card=document.getElementById('card'),list=document.getElementById('list');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+stage.prepend(renderer.domElement);
+const scene=new THREE.Scene();
+const cam=new THREE.PerspectiveCamera(35,1,1,5000);
+cam.up.set(0,0,1);cam.position.set(380,340,270);
+const ctl=new THREE.OrbitControls(cam,renderer.domElement);
+ctl.target.set(0,0,45);ctl.enableDamping=true;ctl.minDistance=150;ctl.maxDistance=1500;ctl.update();
+scene.add(new THREE.HemisphereLight(0xffffff,0x555a60,0.85));
+const sun=new THREE.DirectionalLight(0xffffff,0.75);sun.position.set(200,-300,500);scene.add(sun);
+const fill=new THREE.DirectionalLight(0xffffff,0.25);fill.position.set(-300,200,100);scene.add(fill);
+const floor=new THREE.Mesh(new THREE.CircleGeometry(260,64),new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:0.08}));
+floor.position.z=-0.5;scene.add(floor);
+
+const parts={};let t0=performance.now();
+const HOME=new THREE.Vector3(430,390,290);let lastFit=0;
+function size(){const r=stage.getBoundingClientRect();if(!r.width||!r.height)return;renderer.setSize(r.width,r.height,false);cam.aspect=r.width/r.height;cam.updateProjectionMatrix();
+  const f=cam.aspect<1.3?1.3/cam.aspect:1;if(Math.abs(f-lastFit)>0.05){lastFit=f;cam.position.copy(HOME).multiplyScalar(f).add(ctl.target);}}
+const ro=new ResizeObserver(size);ro.observe(stage);size();
+
+fetch('parts.json').then(r=>r.json()).then(data=>{
+  for(const p of data){
+    const g=new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.Float32BufferAttribute(p.v,3));
+    g.setIndex(p.f);g.computeVertexNormals();g.computeBoundingBox();
+    const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:p.color,roughness:0.6,metalness:p.id==='blade'||p.id==='ballast'?0.5:0.05,flatShading:true}));
+    m.userData.id=p.id;scene.add(m);
+    const c=new THREE.Vector3();g.boundingBox.getCenter(c);
+    parts[p.id]={mesh:m,ex:new THREE.Vector3(...p.explode),t:0,goal:0,center:c};
+  }
+  document.getElementById('load').remove();buildList();
+}).catch(()=>{document.getElementById('load').textContent='Could not load parts.json';});
+
+function buildList(){
+  list.innerHTML=ORDER.filter(id=>parts[id]).map(id=>`<button data-id="${id}" aria-pressed="false"><span class="dot" style="background:${esc(parts[id].mesh.material.color.getStyle())}"></span>${esc(LISTNAME[id]||INFO[id].n)}</button>`).join('');
+  list.addEventListener('click',e=>{const b=e.target.closest('button');if(b)select(b.dataset.id,true);});
+}
+let sel=null;
+function select(id,fromList){
+  if(sel===id&&!fromList){sel=null;for(const k in parts)parts[k].goal=0;showDefault();mark();return;}
+  sel=id;
+  for(const k in parts)parts[k].goal=(k===id||k===PAIR[id])?1:0;
+  const i=INFO[id];
+  card.innerHTML=`<h2>${esc(PAIR[id]?(LISTNAME[id]||LISTNAME[PAIR[id]]):i.n)}</h2><p class="sub">${esc(i.s)}</p><p>${esc(i.d)}</p><dl>${i.k.map(([a,b])=>`<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join('')}</dl>`;
+  mark();
+}
+function mark(){for(const b of list.querySelectorAll('button')){const id=b.dataset.id;b.setAttribute('aria-pressed',String(sel===id||PAIR[sel]===id));}
+  for(const k in parts)parts[k].mesh.material.emissive.setHex(k===sel||k===PAIR[sel]?0x331100:0x000000);}
+const defaultCard=card.innerHTML;function showDefault(){card.innerHTML=defaultCard;}
+document.getElementById('all').onclick=()=>{sel=null;mark();showDefault();for(const k in parts)parts[k].goal=1;};
+document.getElementById('reset').onclick=()=>{sel=null;mark();showDefault();for(const k in parts)parts[k].goal=0;};
+
+const ray=new THREE.Raycaster(),ptr=new THREE.Vector2();let down=null,hover=null;
+function pick(e){const r=renderer.domElement.getBoundingClientRect();ptr.set(((e.clientX-r.left)/r.width)*2-1,-((e.clientY-r.top)/r.height)*2+1);ray.setFromCamera(ptr,cam);
+  const h=ray.intersectObjects(Object.values(parts).map(p=>p.mesh));return h.length?h[0].object.userData.id:null;}
+renderer.domElement.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY];});
+renderer.domElement.addEventListener('pointerup',e=>{if(down&&Math.hypot(e.clientX-down[0],e.clientY-down[1])<6){const id=pick(e);if(id)select(id,false);}down=null;});
+renderer.domElement.addEventListener('pointermove',e=>{if(e.buttons)return;hover=pick(e);renderer.domElement.classList.toggle('hov',!!hover);
+  if(hover){const r=renderer.domElement.getBoundingClientRect();tag.textContent=INFO[hover].n;tag.style.left=(e.clientX-r.left)+'px';tag.style.top=(e.clientY-r.top)+'px';tag.classList.add('on');}else tag.classList.remove('on');});
+renderer.domElement.addEventListener('pointerleave',()=>tag.classList.remove('on'));
+
+function frame(now){
+  const dt=Math.min(0.05,(now-t0)/1000);t0=now;
+  for(const k in parts){const p=parts[k];p.t+=reduce?(p.goal-p.t):(p.goal-p.t)*Math.min(1,dt*7);p.mesh.position.copy(p.ex).multiplyScalar(p.t);}
+  ctl.update();renderer.render(scene,cam);requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
